@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "check-db": "node src/db/check.js",
-     "seed" : "node src/db/seed.js"
+    "seed" : "node src/db/seed.js",
+    "demo": "node src/demo/benchmark.js"
   },
   "keywords": [],
   "author": "",

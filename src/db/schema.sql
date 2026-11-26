@@ -62,3 +62,41 @@ CREATE TABLE IF NOT EXISTS stock_ledger (
   created_by INTEGER REFERENCES users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- PURCHASES
+CREATE TABLE IF NOT EXISTS purchases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  supplier_name TEXT NOT NULL,
+  purchase_date TEXT NOT NULL DEFAULT (date('now')),
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS purchase_lines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  purchase_id INTEGER NOT NULL REFERENCES purchases(id),
+  item_id INTEGER NOT NULL REFERENCES items(id),
+  qty_base INTEGER NOT NULL,
+  rate_paise INTEGER NOT NULL          -- per display unit (Rs45/kg = 4500)
+);
+
+-- PRODUCTION RUNS
+CREATE TABLE IF NOT EXISTS production_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_item_id INTEGER NOT NULL REFERENCES items(id),
+  bom_id INTEGER NOT NULL REFERENCES bom(id),
+  batches INTEGER NOT NULL DEFAULT 1,
+  expected_output INTEGER NOT NULL,
+  actual_output INTEGER NOT NULL,
+  wastage_pouches INTEGER NOT NULL DEFAULT 0,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS production_run_lines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id INTEGER NOT NULL REFERENCES production_runs(id),
+  item_id INTEGER NOT NULL REFERENCES items(id),
+  planned_qty_base INTEGER NOT NULL,   -- BOM padi evlo aagirukkanum
+  actual_qty_base INTEGER NOT NULL     -- unmaiya evlo use aachu
+);
