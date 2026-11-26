@@ -5,15 +5,16 @@
   "main": "index.js",
   "scripts": {
     "check-db": "node src/db/check.js",
-    "seed" : "node src/db/seed.js",
-    "demo": "node src/demo/benchmark.js"
+    "seed": "node src/db/seed.js",
+    "demo": "node src/demo/benchmark.js",
+    "start": "node src/server.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "",
   "dependencies": {
     "better-sqlite3": "^13.2.0",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "express-session": "^1.19.0"
   }
 }

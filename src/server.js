@@ -1,0 +1,38 @@
+const express = require('express');
+const session = require('express-session');
+const path = require('path');
+
+require('./db/db'); // tables create aagum
+
+const { requireRole } = require('./middleware/auth');
+const authRoutes = require('./routes/auth');
+
+const app = express();
+app.use(express.json());
+
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET || 'dev-secret-change-me',
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,            // JavaScript-aala cookie padikka mudiyaadhu
+      sameSite: 'lax',           // CSRF-a konjam thadukkum
+      maxAge: 8 * 60 * 60 * 1000 // 8 hours
+    },
+  })
+);
+
+app.use('/api', authRoutes);
+
+// Role test: admin-ku mattum
+app.get('/api/admin-only', requireRole('admin'), (req, res) => {
+  res.json({ message: 'Only admin can see this', user: req.session.user });
+});
+
+app.use(express.static(path.join(__dirname, '..', 'public')));
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`Server running: http://localhost:${PORT}`);
+});

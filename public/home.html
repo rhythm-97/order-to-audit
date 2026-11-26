@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f6f8; padding: 24px; margin: 0; }
+    .card { background: #fff; padding: 24px; border-radius: 12px; max-width: 480px; margin: 0 auto; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+    button { padding: 10px 16px; font-size: 16px; border: 0; border-radius: 8px; background: #c0392b; color: #fff; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1 id="welcome">Loading...</h1>
+    <p id="roleInfo"></p>
+    <button id="logout">Logout</button>
+  </div>
+
+  <script>
+    const info = {
+      salesman: 'You will take customer orders here.',
+      admin: 'You will verify orders, raise invoices and record dispatch.',
+      production: 'You will record purchases and production runs.',
+      accountant: 'You will view reports.',
+      owner: 'You will see the summary dashboard.',
+    };
+
+    async function init() {
+      const res = await fetch('/api/me');
+      if (!res.ok) { window.location.href = '/'; return; }
+      const u = await res.json();
+      document.getElementById('welcome').textContent = 'Welcome, ' + u.name;
+      document.getElementById('roleInfo').textContent = 'Role: ' + u.role + '. ' + (info[u.role] || '');
+    }
+
+    document.getElementById('logout').addEventListener('click', async () => {
+      await fetch('/api/logout', { method: 'POST' });
+      window.location.href = '/';
+    });
+
+    init();
+  </script>
+</body>
+</html>
