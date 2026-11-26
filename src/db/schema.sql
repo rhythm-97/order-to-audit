@@ -162,3 +162,13 @@ CREATE TABLE IF NOT EXISTS payments (
   created_by INTEGER REFERENCES users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- RUN OVERHEADS (labour, gas, power)
+CREATE TABLE IF NOT EXISTS run_overheads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id INTEGER NOT NULL REFERENCES production_runs(id),
+  kind TEXT NOT NULL,
+  amount_paise INTEGER NOT NULL,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

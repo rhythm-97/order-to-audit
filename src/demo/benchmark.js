@@ -4,6 +4,7 @@ const { recordPurchase } = require('../services/purchase');
 const { recordRun, getRunReport } = require('../services/production');
 const sales = require('../services/sales');
 const { computeLineTax } = require('../services/gst');
+const costing = require('../services/costing');
 
 const rupees = (paise) => (paise / 100).toFixed(2); // display-kku mattum
 const uid = (username) =>
@@ -106,3 +107,17 @@ console.log(
 console.log('\n--- Payment ---');
 sales.recordPayment({ invoiceId: invA, amountPaise: 400000, userId: admin });
 console.log(`Retailer A outstanding: Rs ${rupees(sales.getOutstanding(retailerA.id))}`);
+
+costing.addOverhead({ runId, kind: 'labour', amountPaise: 120000, userId: production });
+costing.addOverhead({ runId, kind: 'gas/power', amountPaise: 60000, userId: production });
+
+const c = costing.getRunCost(runId);
+console.log('\n--- Costing (weighted average) ---');
+c.materialLines.forEach((m) => console.log(`  ${m.name}: Rs ${rupees(m.costPaise)}`));
+console.log(`Materials: Rs ${rupees(c.materials)}`);
+c.overheadLines.forEach((o) => console.log(`  ${o.kind}: Rs ${rupees(o.amount_paise)}`));
+console.log(`Total run cost: Rs ${rupees(c.total)} for ${c.output} packets`);
+console.log(`Cost per packet: Rs ${rupees(c.costPerPacket)}`);
+console.log(
+  `Selling price: Rs ${rupees(c.sellingPrice)}, margin Rs ${rupees(c.marginPaise)} (${c.marginBp / 100}%)`
+);

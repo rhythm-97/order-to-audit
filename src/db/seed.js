@@ -4,6 +4,7 @@ const { hashPassword } = require('../auth/password');
 const seed = db.transaction(() => {
   // 1. Rerun panna pazhaya data clear
   for (const t of [
+    'run_overheads',
     'payments',
     'invoice_items',
     'invoices',
