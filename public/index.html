@@ -44,6 +44,8 @@
         return;
       }
       window.location.href = '/home.html';
+            const landing = { salesman: '/salesman.html', admin: '/admin.html' };
+      window.location.href = landing[data.role] || '/home.html'; 
     }
 
     document.getElementById('loginBtn').addEventListener('click', login);

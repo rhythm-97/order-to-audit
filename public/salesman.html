@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Salesman</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f6f8; margin: 0; padding: 12px; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; margin: 0 auto 12px; max-width: 520px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    h1 { font-size: 18px; margin: 0; }
+    h2 { font-size: 16px; margin: 0 0 12px; }
+    .top { display: flex; justify-content: space-between; align-items: center; }
+    select, input { width: 100%; padding: 12px; font-size: 16px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 8px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 10px 0; }
+    .row .name { flex: 1; }
+    .row input { width: 100px; text-align: right; }
+    .total { font-weight: 600; text-align: right; margin: 8px 0; }
+    button { padding: 12px 16px; font-size: 16px; border: 0; border-radius: 8px; background: #1a73e8; color: #fff; }
+    #submitBtn { width: 100%; }
+    .logout { background: #c0392b; padding: 8px 12px; font-size: 14px; }
+    .ok { color: #188038; margin-top: 8px; }
+    .err { color: #c00; margin-top: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 6px 4px; text-align: left; border-bottom: 1px solid #eee; }
+    .badge { padding: 2px 8px; border-radius: 10px; font-size: 12px; background: #e8eaed; }
+    .submitted { background: #fff3cd; } .approved { background: #d1e7dd; }
+    .invoiced { background: #cfe2ff; } .dispatched { background: #d3f9d8; }
+    .rejected { background: #f8d7da; }
+  </style>
+</head>
+<body>
+  <div class="card top">
+    <h1>Hi, <span id="who"></span></h1>
+    <button class="logout" id="logout">Logout</button>
+  </div>
+
+  <div class="card">
+    <h2>New order</h2>
+    <label for="customer">Customer</label>
+    <select id="customer"></select>
+    <div id="products"></div>
+    <div class="total">Total (before tax): <span id="total">Rs 0.00</span></div>
+    <button id="submitBtn">Submit order</button>
+    <div id="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>My orders</h2>
+    <table>
+      <thead><tr><th>#</th><th>Customer</th><th>Value</th><th>Status</th></tr></thead>
+      <tbody id="orders"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>My customer-wise sales</h2>
+    <table>
+      <thead><tr><th>Customer</th><th>Invoices</th><th>Sales (before tax)</th></tr></thead>
+      <tbody id="sales"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const rs = (p) => 'Rs ' + (p / 100).toFixed(2); // display-kku mattum
+    const el = (tag, text, cls) => {
+      const e = document.createElement(tag);
+      if (text !== undefined) e.textContent = text; // textContent = XSS safe
+      if (cls) e.className = cls;
+      return e;
+    };
+
+    async function api(url, options) {
+      const res = await fetch(url, options);
+      if (res.status === 401) { window.location.href = '/'; throw new Error('Login required'); }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Something went wrong');
+      return data;
+    }
+
+    let products = [];
+
+    function updateTotal() {
+      let total = 0;
+      document.querySelectorAll('.qty').forEach((inp) => {
+        const q = parseInt(inp.value, 10);
+        if (q > 0) total += q * Number(inp.dataset.price);
+      });
+      document.getElementById('total').textContent = rs(total);
+    }
+
+    function renderProducts() {
+      const box = document.getElementById('products');
+      box.replaceChildren();
+      products.forEach((p) => {
+        const row = el('div', undefined, 'row');
+        const name = el('div', p.name + ' (' + rs(p.price_paise) + ')', 'name');
+        const inp = el('input');
+        inp.type = 'number';
+        inp.min = '0';
+        inp.step = '1';
+        inp.placeholder = 'Qty';
+        inp.inputMode = 'numeric';
+        inp.className = 'qty';
+        inp.dataset.id = p.id;
+        inp.dataset.price = p.price_paise;
+        inp.addEventListener('input', updateTotal);
+        row.append(name, inp);
+        box.appendChild(row);
+      });
+    }
+
+    async function loadOrders() {
+      const orders = await api('/api/my-orders');
+      const body = document.getElementById('orders');
+      body.replaceChildren();
+      orders.forEach((o) => {
+        const tr = el('tr');
+        const st = el('td');
+        st.appendChild(el('span', o.status, 'badge ' + o.status));
+        tr.append(el('td', '#' + o.id), el('td', o.customer), el('td', rs(o.total_paise)), st);
+        body.appendChild(tr);
+      });
+    }
+
+    async function loadSales() {
+      const rows = await api('/api/my-sales');
+      const body = document.getElementById('sales');
+      body.replaceChildren();
+      rows.forEach((r) => {
+        const tr = el('tr');
+        tr.append(el('td', r.customer), el('td', String(r.invoices)), el('td', rs(r.taxable_paise)));
+        body.appendChild(tr);
+      });
+    }
+
+    document.getElementById('submitBtn').addEventListener('click', async () => {
+      const msg = document.getElementById('msg');
+      msg.textContent = '';
+      msg.className = '';
+
+      const items = [];
+      document.querySelectorAll('.qty').forEach((inp) => {
+        const q = parseInt(inp.value, 10);
+        if (q > 0) items.push({ productItemId: Number(inp.dataset.id), qty: q });
+      });
+      if (items.length === 0) {
+        msg.textContent = 'Enter a quantity for at least one product';
+        msg.className = 'err';
+        return;
+      }
+
+      try {
+        const r = await api('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customerId: Number(document.getElementById('customer').value),
+            items,
+          }),
+        });
+        msg.textContent = 'Order #' + r.orderId + ' submitted';
+        msg.className = 'ok';
+        document.querySelectorAll('.qty').forEach((i) => (i.value = ''));
+        updateTotal();
+        loadOrders();
+        loadSales();
+      } catch (e) {
+        msg.textContent = e.message;
+        msg.className = 'err';
+      }
+    });
+
+    document.getElementById('logout').addEventListener('click', async () => {
+      await fetch('/api/logout', { method: 'POST' });
+      window.location.href = '/';
+    });
+
+    async function init() {
+      const me = await api('/api/me');
+      if (me.role !== 'salesman') { window.location.href = '/home.html'; return; }
+      document.getElementById('who').textContent = me.name;
+
+      const customers = await api('/api/customers');
+      const sel = document.getElementById('customer');
+      customers.forEach((c) => {
+        const o = el('option', c.name + ' (' + c.type + ')');
+        o.value = c.id;
+        sel.appendChild(o);
+      });
+
+      products = await api('/api/products');
+      renderProducts();
+      loadOrders();
+      loadSales();
+    }
+
+    init();
+  </script>
+</body>
+</html>

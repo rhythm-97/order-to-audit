@@ -6,6 +6,7 @@ require('./db/db'); // tables create aagum
 
 const { requireRole } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');
+const orderRoutes = require('./routes/orders');
 
 const app = express();
 app.use(express.json());
@@ -24,6 +25,7 @@ app.use(
 );
 
 app.use('/api', authRoutes);
+app.use('/api', orderRoutes);
 
 // Role test: admin-ku mattum
 app.get('/api/admin-only', requireRole('admin'), (req, res) => {
