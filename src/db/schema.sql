@@ -100,3 +100,65 @@ CREATE TABLE IF NOT EXISTS production_run_lines (
   planned_qty_base INTEGER NOT NULL,   -- BOM padi evlo aagirukkanum
   actual_qty_base INTEGER NOT NULL     -- unmaiya evlo use aachu
 );
+
+-- ORDERS
+CREATE TABLE IF NOT EXISTS orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id INTEGER NOT NULL REFERENCES customers(id),
+  salesman_id INTEGER NOT NULL REFERENCES users(id),
+  status TEXT NOT NULL DEFAULT 'submitted'
+    CHECK (status IN ('submitted','approved','rejected','invoiced','dispatched')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS order_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER NOT NULL REFERENCES orders(id),
+  product_item_id INTEGER NOT NULL REFERENCES items(id),
+  qty INTEGER NOT NULL,
+  price_paise INTEGER NOT NULL
+);
+
+-- INVOICES (posted invoice delete aagaadhu, cancel mattum)
+CREATE TABLE IF NOT EXISTS invoices (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  invoice_no TEXT NOT NULL UNIQUE,
+  order_id INTEGER NOT NULL REFERENCES orders(id),
+  customer_id INTEGER NOT NULL REFERENCES customers(id),
+  invoice_date TEXT NOT NULL,
+  place_of_supply TEXT NOT NULL,
+  taxable_paise INTEGER NOT NULL,
+  cgst_paise INTEGER NOT NULL DEFAULT 0,
+  sgst_paise INTEGER NOT NULL DEFAULT 0,
+  igst_paise INTEGER NOT NULL DEFAULT 0,
+  total_paise INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'posted' CHECK (status IN ('posted','cancelled')),
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS invoice_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+  product_item_id INTEGER NOT NULL REFERENCES items(id),
+  hsn_code TEXT NOT NULL,
+  qty INTEGER NOT NULL,
+  price_paise INTEGER NOT NULL,
+  taxable_paise INTEGER NOT NULL,
+  gst_rate_percent INTEGER NOT NULL,
+  cgst_paise INTEGER NOT NULL DEFAULT 0,
+  sgst_paise INTEGER NOT NULL DEFAULT 0,
+  igst_paise INTEGER NOT NULL DEFAULT 0
+);
+
+-- PAYMENTS
+CREATE TABLE IF NOT EXISTS payments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+  customer_id INTEGER NOT NULL REFERENCES customers(id),
+  amount_paise INTEGER NOT NULL,
+  payment_date TEXT NOT NULL DEFAULT (date('now')),
+  mode TEXT NOT NULL DEFAULT 'cash',
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
