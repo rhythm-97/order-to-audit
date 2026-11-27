@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stock</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f6f8; margin: 0; padding: 16px; }
+    .wrap { max-width: 1000px; margin: 0 auto; }
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    h2 { font-size: 16px; margin: 0 0 10px; }
+    .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    input { padding: 8px; font-size: 15px; border: 1px solid #ccc; border-radius: 6px; }
+    button { padding: 8px 14px; font-size: 15px; border: 0; border-radius: 6px; background: #1a73e8; color: #fff; cursor: pointer; }
+    button.red { background: #c0392b; }
+    a { color: #1a73e8; margin-right: 12px; }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 6px 8px; text-align: left; border-bottom: 1px solid #eee; white-space: nowrap; }
+    th.num, td.num { text-align: right; }
+    tr.group td { background: #eef2f7; font-weight: 600; }
+    tr.item { cursor: pointer; }
+    tr.item:hover { background: #f1f8ff; }
+    .hint { color: #555; font-size: 13px; margin: 6px 0 0; }
+    #msg { padding: 10px; border-radius: 8px; margin-bottom: 12px; display: none; background: #f8d7da; color: #842029; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <h1 style="font-size:20px;margin:0">Stock</h1>
+      <div>
+        <a id="back" href="/home.html">Back</a>
+        <button class="red" id="logout">Logout</button>
+      </div>
+    </div>
+    <div id="msg"></div>
+
+    <div class="card">
+      <h2>Stock summary</h2>
+      <div class="filters">
+        <label>From <input type="date" id="from"></label>
+        <label>To <input type="date" id="to"></label>
+        <button id="apply">Apply</button>
+      </div>
+      <div class="scroll"><table id="summary"></table></div>
+      <p class="hint">Click an item to see its ledger (every movement with its source document).</p>
+    </div>
+
+    <div class="card" id="ledgerCard" style="display:none">
+      <h2 id="ledgerTitle">Ledger</h2>
+      <div class="scroll"><table id="ledger"></table></div>
+    </div>
+  </div>
+
+  <script>
+    const val = (id) => document.getElementById(id).value;
+    const el = (tag, text, cls) => {
+      const e = document.createElement(tag);
+      if (text !== undefined) e.textContent = text; // XSS safe
+      if (cls) e.className = cls;
+      return e;
+    };
+
+    // Display-kku mattum (DB-la ellam integer)
+    const plain = (base, factor) => String(base / factor);
+    const moved = (base, factor) => (base === 0 ? '-' : (base > 0 ? '+' : '') + base / factor);
+
+    async function api(url) {
+      const res = await fetch(url);
+      if (res.status === 401) { window.location.href = '/'; throw new Error('Login required'); }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Something went wrong');
+      return data;
+    }
+
+    function showError(text) {
+      const m = document.getElementById('msg');
+      m.textContent = text;
+      m.style.display = text ? 'block' : 'none';
+    }
+
+    function headRow(labels, numFrom) {
+      const tr = el('tr');
+      labels.forEach((h, i) => tr.appendChild(el('th', h, i >= numFrom ? 'num' : '')));
+      return tr;
+    }
+
+    async function loadSummary() {
+      showError('');
+      try {
+        const from = val('from');
+        const to = val('to');
+        const qs = from && to ? '?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to) : '';
+        const data = await api('/api/stock/summary' + qs);
+        document.getElementById('from').value = data.from;
+        document.getElementById('to').value = data.to;
+
+        const t = document.getElementById('summary');
+        t.replaceChildren();
+        t.appendChild(headRow(
+          ['Item', 'Unit', 'Opening', 'Purchases', 'Produced', 'Consumed', 'Sold', 'Adjust', 'Closing'], 2));
+
+        let lastType = '';
+        data.rows.forEach((r) => {
+          if (r.type !== lastType) {
+            const g = el('tr', undefined, 'group');
+            const c = el('td', r.type.toUpperCase());
+            c.colSpan = 9;
+            g.appendChild(c);
+            t.appendChild(g);
+            lastType = r.type;
+          }
+          const f = r.unit_factor;
+          const tr = el('tr', undefined, 'item');
+          tr.append(
+            el('td', r.name),
+            el('td', r.display_unit),
+            el('td', plain(r.opening, f), 'num'),
+            el('td', moved(r.purchases, f), 'num'),
+            el('td', moved(r.produced, f), 'num'),
+            el('td', moved(r.consumed, f), 'num'),
+            el('td', moved(r.sold, f), 'num'),
+            el('td', moved(r.adjustments, f), 'num'),
+            el('td', plain(r.closing, f), 'num')
+          );
+          tr.addEventListener('click', () => loadLedger(r.id));
+          t.appendChild(tr);
+        });
+      } catch (e) {
+        showError(e.message);
+      }
+    }
+
+    async function loadLedger(itemId) {
+      showError('');
+      try {
+        const qs = '?itemId=' + itemId +
+          '&from=' + encodeURIComponent(val('from')) + '&to=' + encodeURIComponent(val('to'));
+        const data = await api('/api/stock/ledger' + qs);
+        const f = data.item.unit_factor;
+
+        document.getElementById('ledgerCard').style.display = 'block';
+        document.getElementById('ledgerTitle').textContent =
+          'Ledger: ' + data.item.name + ' (' + data.item.display_unit + ')';
+
+        const t = document.getElementById('ledger');
+        t.replaceChildren();
+        t.appendChild(headRow(['Date', 'Type', 'Quantity', 'Balance', 'Source document', 'By'], 2));
+        data.rows.forEach((r) => {
+          const tr = el('tr');
+          tr.append(
+            el('td', r.created_at),
+            el('td', r.type),
+            el('td', moved(r.qty_base, f), 'num'),
+            el('td', plain(r.running_base, f), 'num'),
+            el('td', r.source),
+            el('td', r.user)
+          );
+          t.appendChild(tr);
+        });
+        document.getElementById('ledgerCard').scrollIntoView({ behavior: 'smooth' });
+      } catch (e) {
+        showError(e.message);
+      }
+    }
+
+    document.getElementById('apply').addEventListener('click', loadSummary);
+    document.getElementById('logout').addEventListener('click', async () => {
+      await fetch('/api/logout', { method: 'POST' });
+      window.location.href = '/';
+    });
+
+    (async () => {
+      const me = await api('/api/me');
+      if (me.role === 'salesman') { window.location.href = '/salesman.html'; return; }
+      const back = { admin: '/admin.html', production: '/production.html' };
+      document.getElementById('back').href = back[me.role] || '/home.html';
+      loadSummary();
+    })();
+  </script>
+</body>
+</html>

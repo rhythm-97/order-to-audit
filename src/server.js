@@ -10,6 +10,7 @@ const authRoutes = require('./routes/auth');
 const orderRoutes = require('./routes/orders');
 const adminRoutes = require('./routes/admin');
 const productionRoutes = require('./routes/production');
+const stockRoutes = require('./routes/stock');
 
 
 const app = express();
@@ -33,6 +34,7 @@ app.use('/api', authRoutes);
 app.use('/api', orderRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/production', productionRoutes);
+app.use('/api/stock', stockRoutes);
 
 app.use(invoiceRoutes);
 
