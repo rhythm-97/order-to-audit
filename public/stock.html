@@ -44,6 +44,7 @@
         <label>From <input type="date" id="from"></label>
         <label>To <input type="date" id="to"></label>
         <button id="apply">Apply</button>
+        <a id="csv" href="#" style="padding:8px 14px;background:#188038;color:#fff;border-radius:6px;text-decoration:none">Download CSV</a>
       </div>
       <div class="scroll"><table id="summary"></table></div>
       <p class="hint">Click an item to see its ledger (every movement with its source document).</p>
@@ -97,6 +98,7 @@
         const data = await api('/api/stock/summary' + qs);
         document.getElementById('from').value = data.from;
         document.getElementById('to').value = data.to;
+        document.getElementById('csv').href = '/api/stock/summary?from=' + data.from + '&to=' + data.to + '&format=csv';
 
         const t = document.getElementById('summary');
         t.replaceChildren();

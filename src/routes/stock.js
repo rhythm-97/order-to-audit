@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('../db/db');
 const { requireRole } = require('../middleware/auth');
+const { qtyText, toCsv } = require('../utils/report');
 
 const router = express.Router();
 router.use(requireRole('admin', 'production', 'owner', 'accountant'));
@@ -100,7 +101,24 @@ router.get('/ledger', (req, res) => {
     return r.type === 'opening' || (day >= from && day <= to);
   });
 
-  res.json({ item, from, to, rows: shown });
+   const out = rows.map((r) => ({
+    ...r,
+    closing: r.opening + r.purchases + r.produced + r.consumed + r.sold + r.adjustments,
+  }));
+
+  if (req.query.format === 'csv') {
+    const q = (v, r) => qtyText(v, r.unit_factor);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="stock-summary_${from}_to_${to}.csv"`);
+    return res.send(
+      toCsv(
+        ['Item', 'Type', 'Unit', 'Opening', 'Purchases', 'Produced', 'Consumed', 'Sold', 'Adjustments', 'Closing'],
+        out.map((r) => [r.name, r.type, r.display_unit, q(r.opening, r), q(r.purchases, r), q(r.produced, r),
+          q(r.consumed, r), q(r.sold, r), q(r.adjustments, r), q(r.closing, r)])
+      )
+    );
+  }
+  res.json({ from, to, rows: out });
 });
 
 module.exports = router;

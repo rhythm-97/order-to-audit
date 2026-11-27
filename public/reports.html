@@ -79,6 +79,66 @@
 
     // Ovvoru report: endpoint, csvParams, rows(data), columns [label, value, rightAligned], footer
     const REPORTS = {
+        'outstanding': {
+        title: 'Outstanding + ageing (To date = as-of date)',
+        endpoint: 'outstanding',
+        csvParams: '',
+        rows: (d) => d.rows,
+        columns: [
+          ['Customer', (r) => r.customer],
+          ['Open invoices', (r) => r.open_invoices, true],
+          ['Total due', (r) => rupees(r.due_paise), true],
+          ['0-30 days', (r) => rupees(r.b0_30), true],
+          ['31-60 days', (r) => rupees(r.b31_60), true],
+          ['61-90 days', (r) => rupees(r.b61_90), true],
+          ['90+ days', (r) => rupees(r.b90p), true],
+        ],
+        footer: (d) => ['TOTAL', String(d.totals.open_invoices), rupees(d.totals.due_paise),
+          rupees(d.totals.b0_30), rupees(d.totals.b31_60), rupees(d.totals.b61_90), rupees(d.totals.b90p)],
+      },
+      'production': {
+        title: 'Production: planned vs actual',
+        endpoint: 'production',
+        csvParams: '',
+        rows: (d) => d.rows,
+        columns: [
+          ['Run', (r) => r.run], ['Date', (r) => r.date], ['Product', (r) => r.product],
+          ['Item', (r) => r.item], ['Unit', (r) => r.unit],
+          ['Planned', (r) => r.planned, true], ['Actual', (r) => r.actual, true],
+          ['Variance', (r) => (r.pct === '' ? '' : (r.pct > 0 ? '+' : '') + r.pct + '%'), true],
+          ['Flag', (r) => (r.flagged ? 'FLAGGED' : '')],
+          ['Cost per packet', (r) => (r.cost_paise === null ? '' : rupees(r.cost_paise)), true],
+        ],
+      },
+      'payments': {
+        title: 'Payments / collections',
+        endpoint: 'payments',
+        csvParams: '',
+        rows: (d) => d.rows,
+        columns: [
+          ['Receipt No', (r) => r.id], ['Date', (r) => r.payment_date], ['Customer', (r) => r.customer],
+          ['Invoice', (r) => r.invoice_no], ['Mode', (r) => r.mode],
+          ['Amount', (r) => rupees(r.amount_paise), true],
+        ],
+        footer: (d) => ['TOTAL', '', '', '', '', rupees(d.total_paise)],
+      },
+        'purchase-register': {
+        title: 'Purchase register',
+        endpoint: 'purchase-register',
+        csvParams: '',
+        rows: (d) => d.rows,
+        columns: [
+          ['Purchase No', (r) => r.purchase_id],
+          ['Date', (r) => r.purchase_date],
+          ['Supplier', (r) => r.supplier],
+          ['Item', (r) => r.item],
+          ['Unit', (r) => r.unit],
+          ['Quantity', (r) => r.qty, true],
+          ['Rate (Rs per unit)', (r) => rupees(r.rate_paise), true],
+          ['Amount', (r) => rupees(r.amount_paise), true],
+        ],
+        footer: (d) => ['TOTAL', '', '', '', '', '', '', rupees(d.total_paise)],
+      },
       'sales-register': {
         title: 'Sales register',
         endpoint: 'sales-register',
@@ -219,7 +279,11 @@
     }
 
     document.getElementById('apply').addEventListener('click', load);
-    document.getElementById('report').addEventListener('change', load);
+    document.getElementById('report').addEventListener('change', () => {
+      document.getElementById('from').value = '';
+      document.getElementById('to').value = '';
+      load();
+    });
     document.getElementById('logout').addEventListener('click', async () => {
       await fetch('/api/logout', { method: 'POST' });
       window.location.href = '/';
