@@ -11,7 +11,7 @@ function variance(planned, actual) {
 const recordRun = db.transaction(
   ({ productItemId, batches = 1, actualOutput, wastagePouches = 0, actualQty = {}, userId }) => {
     const bom = db.prepare('SELECT * FROM bom WHERE product_item_id = ?').get(productItemId);
-    if (!bom) throw new Error('Indha product-ku BOM illa');
+    if (!bom) throw new Error('No BOM for this product');
 
     const lines = db.prepare('SELECT * FROM bom_lines WHERE bom_id = ?').all(bom.id);
     const expectedOutput = bom.expected_yield * batches;
@@ -19,7 +19,7 @@ const recordRun = db.transaction(
     for (const l of lines) {
       const actual = actualQty[l.item_id] ?? l.qty_base * batches;
       if (getBalance(l.item_id) < actual) {
-        throw new Error(`Stock pothaadhu: item id ${l.item_id}`);
+        throw new Error(`Not enough stock: item id ${l.item_id}`);
       }
     }
 

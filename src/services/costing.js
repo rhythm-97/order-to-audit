@@ -19,7 +19,7 @@ function materialCost(itemId, qtyBase, beforeLedgerId, unitFactor) {
     )
     .get(itemId, beforeLedgerId);
 
-  if (r.qty === 0) throw new Error(`Rate illa: item ${itemId}`);
+  if (r.qty === 0) throw new Error(`No rate for item ${itemId}`);
   return Math.round((qtyBase * r.value) / (r.qty * unitFactor)); // paise
 }
 

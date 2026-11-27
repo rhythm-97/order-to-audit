@@ -4,7 +4,7 @@ const { computeLineTax, financialYear } = require('./gst');
 
 function getOrder(orderId) {
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
-  if (!order) throw new Error('Order illa');
+  if (!order) throw new Error('Order not found');
   return order;
 }
 
@@ -18,7 +18,7 @@ const createOrder = db.transaction(({ customerId, salesmanId, items }) => {
     const product = db
       .prepare('SELECT price_paise FROM products WHERE item_id = ?')
       .get(it.productItemId);
-    if (!product) throw new Error('Product illa');
+    if (!product) throw new Error('Product not found');
 
     db.prepare(
       'INSERT INTO order_items (order_id, product_item_id, qty, price_paise) VALUES (?,?,?,?)'
@@ -49,11 +49,30 @@ function checkStock(orderId) {
   });
 }
 
+// Admin qty / price edit (submitted order-la mattum)
+function updateOrderItem({ orderId, orderItemId, qty, pricePaise }) {
+  const order = getOrder(orderId);
+  if (order.status !== 'submitted') {
+    throw new Error(`Order is '${order.status}', cannot edit`);
+  }
+  const r = db
+    .prepare('UPDATE order_items SET qty = ?, price_paise = ? WHERE id = ? AND order_id = ?')
+    .run(qty, pricePaise, orderItemId, orderId);
+  if (r.changes === 0) throw new Error('Order item not found');
+}
+
+function rejectOrder(orderId) {
+  const order = getOrder(orderId);
+  if (order.status !== 'submitted') {
+    throw new Error(`Order is '${order.status}', cannot reject`);
+  }
+  db.prepare("UPDATE orders SET status = 'rejected' WHERE id = ?").run(orderId);
+}
 // 3. Admin approve. Stock illana approve aagaadhu, shortage kaattum.
 function approveOrder(orderId, adminId) {
   const order = getOrder(orderId);
   if (order.status !== 'submitted') {
-    throw new Error(`Order status '${order.status}', approve panna mudiyaadhu`);
+    throw new Error(`Order status '${order.status}', cannot approve`);
   }
 
   const shortages = checkStock(orderId).filter((c) => c.shortage > 0);
@@ -66,7 +85,7 @@ function approveOrder(orderId, adminId) {
 // 4. GST invoice
 const createInvoice = db.transaction((orderId, adminId) => {
   const order = getOrder(orderId);
-  if (order.status !== 'approved') throw new Error('Approved order-ku mattum invoice');
+  if (order.status !== 'approved') throw new Error('Only approved orders can be invoiced');
 
   const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(order.customer_id);
   const today = db.prepare("SELECT date('now') AS d").get().d;
@@ -129,7 +148,7 @@ const createInvoice = db.transaction((orderId, adminId) => {
 // 5. Dispatch: ippo thaan finished goods stock kuraiyum
 const dispatchOrder = db.transaction((orderId, adminId) => {
   const order = getOrder(orderId);
-  if (order.status !== 'invoiced') throw new Error('Invoice aana order-ku mattum dispatch');
+  if (order.status !== 'invoiced') throw new Error('Only invoiced orders can be dispatched');
 
   const invoice = db
     .prepare("SELECT * FROM invoices WHERE order_id = ? AND status = 'posted'")
@@ -137,7 +156,7 @@ const dispatchOrder = db.transaction((orderId, adminId) => {
   const items = db.prepare('SELECT * FROM invoice_items WHERE invoice_id = ?').all(invoice.id);
 
   for (const it of items) {
-    if (getBalance(it.product_item_id) < it.qty) throw new Error('Dispatch-ku stock pothaadhu');
+    if (getBalance(it.product_item_id) < it.qty) throw new Error('Not enough stock to dispatch');
   }
   for (const it of items) {
     addMovement({
@@ -155,7 +174,17 @@ const dispatchOrder = db.transaction((orderId, adminId) => {
 // 6. Payment + outstanding
 function recordPayment({ invoiceId, amountPaise, mode = 'cash', userId }) {
   const inv = db.prepare('SELECT * FROM invoices WHERE id = ?').get(invoiceId);
-  if (!inv) throw new Error('Invoice illa');
+  if (!inv) throw new Error('Invoice not found');
+  if (inv.status !== 'posted') throw new Error('Invoice is cancelled');
+  if (!Number.isInteger(amountPaise) || amountPaise <= 0) throw new Error('Invalid amount');
+
+  const paid = db
+    .prepare('SELECT COALESCE(SUM(amount_paise),0) AS s FROM payments WHERE invoice_id = ?')
+    .get(invoiceId).s;
+  if (amountPaise > inv.total_paise - paid) {
+    throw new Error('Payment is more than the amount due');
+  }
+
   db.prepare(
     'INSERT INTO payments (invoice_id, customer_id, amount_paise, mode, created_by) VALUES (?,?,?,?,?)'
   ).run(invoiceId, inv.customer_id, amountPaise, mode, userId);
@@ -172,6 +201,6 @@ function getOutstanding(customerId) {
 }
 
 module.exports = {
-  createOrder, checkStock, approveOrder, createInvoice,
-  dispatchOrder, recordPayment, getOutstanding,
+  createOrder, checkStock, approveOrder, rejectOrder, updateOrderItem,
+  createInvoice, dispatchOrder, recordPayment, getOutstanding,
 };

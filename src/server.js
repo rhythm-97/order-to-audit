@@ -3,10 +3,14 @@ const session = require('express-session');
 const path = require('path');
 
 require('./db/db'); // tables create aagum
-
+const { SESSION_SECRET } = require('./config');
+const invoiceRoutes = require('./routes/invoices');
 const { requireRole } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');
 const orderRoutes = require('./routes/orders');
+const adminRoutes = require('./routes/admin');
+const purchaseRoutes = require('./routes/purchases');
+const productionRoutes = require('./routes/production');
 
 const app = express();
 app.use(express.json());
@@ -14,6 +18,7 @@ app.use(express.json());
 app.use(
   session({
     secret: process.env.SESSION_SECRET || 'dev-secret-change-me',
+    secret: SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
     cookie: {
@@ -26,6 +31,10 @@ app.use(
 
 app.use('/api', authRoutes);
 app.use('/api', orderRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/purchases', purchaseRoutes);
+app.use('/api/production', productionRoutes);
+app.use(invoiceRoutes);
 
 // Role test: admin-ku mattum
 app.get('/api/admin-only', requireRole('admin'), (req, res) => {
