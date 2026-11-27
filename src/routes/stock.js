@@ -35,7 +35,7 @@ router.get('/summary', (req, res) => {
         COALESCE(SUM(CASE WHEN l.movement_type = 'production_issue'
                           AND date(l.created_at) BETWEEN @fromDate AND @toDate
                           THEN l.qty_base END), 0) AS consumed,
-        COALESCE(SUM(CASE WHEN l.movement_type = 'sale'
+        COALESCE(SUM(CASE WHEN l.movement_type IN ('sale', 'sale_return')
                           AND date(l.created_at) BETWEEN @fromDate AND @toDate
                           THEN l.qty_base END), 0) AS sold,
         COALESCE(SUM(CASE WHEN l.movement_type = 'adjustment'
@@ -84,7 +84,7 @@ router.get('/ledger', (req, res) => {
     if (r.type === 'opening') source = 'Opening stock';
     else if (r.ref_table === 'purchases') source = 'Purchase #' + r.ref_id + ' (' + r.supplier_name + ')';
     else if (r.ref_table === 'production_runs') source = 'Production run #' + r.ref_id;
-    else if (r.ref_table === 'invoices') source = 'Invoice ' + r.invoice_no;
+    else if (r.ref_table === 'invoices') source = (r.type === 'sale_return' ? 'Credit note for ' : 'Invoice ') + r.invoice_no;
     return {
       id: r.id,
       created_at: r.created_at,

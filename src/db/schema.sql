@@ -107,7 +107,7 @@ CREATE TABLE IF NOT EXISTS orders (
   customer_id INTEGER NOT NULL REFERENCES customers(id),
   salesman_id INTEGER NOT NULL REFERENCES users(id),
   status TEXT NOT NULL DEFAULT 'submitted'
-    CHECK (status IN ('submitted','approved','rejected','invoiced','dispatched')),
+       CHECK (status IN ('submitted','approved','rejected','invoiced','dispatched','cancelled')),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -169,6 +169,33 @@ CREATE TABLE IF NOT EXISTS run_overheads (
   run_id INTEGER NOT NULL REFERENCES production_runs(id),
   kind TEXT NOT NULL,
   amount_paise INTEGER NOT NULL,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- AUDIT LOG (append-only: insert mattum, update/delete code-la illa)
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER REFERENCES users(id),
+  action TEXT NOT NULL,
+  entity TEXT NOT NULL,
+  entity_id INTEGER,
+  details TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- CREDIT NOTES
+CREATE TABLE IF NOT EXISTS credit_notes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  credit_note_no TEXT NOT NULL UNIQUE,
+  invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+  note_date TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  taxable_paise INTEGER NOT NULL,
+  cgst_paise INTEGER NOT NULL,
+  sgst_paise INTEGER NOT NULL,
+  igst_paise INTEGER NOT NULL,
+  total_paise INTEGER NOT NULL,
   created_by INTEGER REFERENCES users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

@@ -23,6 +23,7 @@
     .submitted { background: #fff3cd; } .approved { background: #d1e7dd; }
     .invoiced { background: #cfe2ff; } .dispatched { background: #d3f9d8; }
     .rejected { background: #f8d7da; }
+    .cancelled { background: #e8eaed; }
     .short { color: #c00; font-weight: 600; font-size: 14px; }
     .enough { color: #188038; font-size: 14px; }
     .invoice { background: #f1f8ff; padding: 8px 12px; border-radius: 8px; margin-top: 8px; font-size: 14px; }
@@ -200,6 +201,18 @@
         });
         links.append(pdf, wa);
         box.appendChild(links);
+                if (o.invoice.paid_paise === 0 && (o.status === 'invoiced' || o.status === 'dispatched')) {
+          const cancel = el('button', 'Cancel invoice (credit note)', 'small red');
+          cancel.addEventListener('click', () => {
+            const reason = prompt('Reason for cancelling ' + o.invoice.invoice_no + '?');
+            if (!reason || !reason.trim()) return;
+            act(
+              () => post('/api/admin/invoices/' + o.invoice.id + '/cancel', { reason: reason.trim() }),
+              'Invoice cancelled, credit note created'
+            );
+          });
+          links.appendChild(cancel);
+        }
 
         if (due > 0) {
           const row = el('div', undefined, 'row');

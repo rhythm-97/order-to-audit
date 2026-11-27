@@ -1,9 +1,11 @@
 const db = require('../db/db');
+const { logAudit } = require('./audit');
 
 function addOverhead({ runId, kind, amountPaise, userId }) {
   db.prepare(
     'INSERT INTO run_overheads (run_id, kind, amount_paise, created_by) VALUES (?,?,?,?)'
   ).run(runId, kind, amountPaise, userId);
+    logAudit({ userId, action: 'overhead_add', entity: 'production_run', entityId: runId, details: { kind, amountPaise } });
 }
 
 // Weighted average: run-kku munnaadi vandha receipts (opening + purchases) average.

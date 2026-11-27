@@ -79,6 +79,16 @@
 
     // Ovvoru report: endpoint, csvParams, rows(data), columns [label, value, rightAligned], footer
     const REPORTS = {
+              'audit-log': {
+        title: 'Audit log',
+        endpoint: 'audit-log',
+        csvParams: '',
+        rows: (d) => d.rows,
+        columns: [
+          ['Time', (r) => r.created_at], ['User', (r) => r.user], ['Action', (r) => r.action],
+          ['Entity', (r) => r.entity + ' #' + r.entity_id], ['Details', (r) => r.details || ''],
+        ],
+      },
         'outstanding': {
         title: 'Outstanding + ageing (To date = as-of date)',
         endpoint: 'outstanding',

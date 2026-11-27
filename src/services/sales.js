@@ -200,7 +200,49 @@ function getOutstanding(customerId) {
   return billed - paid;
 }
 
+// Invoice cancel = credit note + (dispatch aagi irundha) stock thirumba varum
+const cancelInvoice = db.transaction(({ invoiceId, reason, userId }) => {
+  const inv = db.prepare('SELECT * FROM invoices WHERE id = ?').get(invoiceId);
+  if (!inv) throw new Error('Invoice not found');
+  if (inv.status !== 'posted') throw new Error('Invoice is already cancelled');
+
+  const paid = db
+    .prepare('SELECT COALESCE(SUM(amount_paise),0) AS s FROM payments WHERE invoice_id = ?')
+    .get(invoiceId).s;
+  if (paid > 0) throw new Error('Invoice has payments. Refund them before cancelling');
+
+  const today = db.prepare("SELECT date('now') AS d").get().d;
+  const prefix = `CN/${financialYear(today)}/`;
+  const count = db
+    .prepare('SELECT COUNT(*) AS c FROM credit_notes WHERE credit_note_no LIKE ?')
+    .get(prefix + '%').c;
+  const noteNo = prefix + String(count + 1).padStart(4, '0');
+
+  const creditNoteId = db
+    .prepare(
+      `INSERT INTO credit_notes
+       (credit_note_no, invoice_id, note_date, reason, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, created_by)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`
+    )
+    .run(noteNo, invoiceId, today, reason, inv.taxable_paise, inv.cgst_paise,
+         inv.sgst_paise, inv.igst_paise, inv.total_paise, userId).lastInsertRowid;
+
+  db.prepare("UPDATE invoices SET status = 'cancelled' WHERE id = ?").run(invoiceId);
+
+  const order = getOrder(inv.order_id);
+  if (order.status === 'dispatched') {
+    const items = db.prepare('SELECT * FROM invoice_items WHERE invoice_id = ?').all(invoiceId);
+    for (const it of items) {
+      addMovement({
+        itemId: it.product_item_id, qty: it.qty, type: 'sale_return',
+        refTable: 'invoices', refId: invoiceId, userId,
+      });
+    }
+  }
+  db.prepare("UPDATE orders SET status = 'cancelled' WHERE id = ?").run(inv.order_id);
+  return { creditNoteId, creditNoteNo: noteNo };
+});
 module.exports = {
   createOrder, checkStock, approveOrder, rejectOrder, updateOrderItem,
-  createInvoice, dispatchOrder, recordPayment, getOutstanding,
+  createInvoice, dispatchOrder, recordPayment, getOutstanding, cancelInvoice,
 };

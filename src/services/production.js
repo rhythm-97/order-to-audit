@@ -1,5 +1,6 @@
 const db = require('../db/db');
 const { getBalance, addMovement } = require('./stock');
+const { logAudit } = require('./audit');
 
 const TOLERANCE_BP = 300; // 3% = 300 basis points
 
@@ -59,7 +60,7 @@ const recordRun = db.transaction(
       refId: runId,
       userId,
     });
-
+    logAudit({ userId, action: 'production_run_create', entity: 'production_run', entityId: runId, details: { batches, actualOutput, wastagePouches } });
     return runId;
   }
 );

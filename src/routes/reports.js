@@ -332,5 +332,20 @@ router.get('/payments', (req, res) => {
   }
   res.json({ from, to, rows, total_paise });
 });
-
+router.get('/audit-log', (req, res) => {
+  const { from, to } = dateRange(req.query);
+  const rows = db
+    .prepare(
+      `SELECT a.id, a.created_at, COALESCE(u.name, '-') AS user, a.action, a.entity, a.entity_id, a.details
+       FROM audit_log a LEFT JOIN users u ON u.id = a.user_id
+       WHERE date(a.created_at) BETWEEN ? AND ? ORDER BY a.id DESC`
+    )
+    .all(from, to);
+  if (req.query.format === 'csv') {
+    return sendCsv(res, `audit-log_${from}_to_${to}`,
+      ['Time', 'User', 'Action', 'Entity', 'Entity id', 'Details'],
+      rows.map((r) => [r.created_at, r.user, r.action, r.entity, r.entity_id, r.details]));
+  }
+  res.json({ from, to, rows });
+});
 module.exports = router;

@@ -1,5 +1,6 @@
 const db = require('../db/db');
 const { addMovement } = require('./stock');
+const { logAudit } = require('./audit'); 
 
 const recordPurchase = db.transaction(({ supplier, lines, userId }) => {
   const purchaseId = db
@@ -21,6 +22,7 @@ const recordPurchase = db.transaction(({ supplier, lines, userId }) => {
       userId,
     });
   }
+  logAudit({ userId, action: 'purchase_create', entity: 'purchase', entityId: purchaseId, details: { supplier, lines: lines.length } });
   return purchaseId;
 });
 
