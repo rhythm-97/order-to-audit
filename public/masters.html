@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Masters</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f6f8; margin: 0; padding: 16px; }
+    .wrap { max-width: 1000px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); overflow-x: auto; }
+    h2 { font-size: 16px; margin: 0 0 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 6px 8px; text-align: left; border-bottom: 1px solid #eee; white-space: nowrap; }
+    a { color: #1a73e8; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <p><a href="/home.html">Back</a></p>
+    <h1 style="font-size:20px">Master data (read-only)</h1>
+    <div class="card"><h2>Items and products</h2><table id="items"></table></div>
+    <div class="card"><h2>Customers</h2><table id="customers"></table></div>
+    <div class="card"><h2>Bill of Materials (per batch)</h2><table id="bom"></table></div>
+  </div>
+  <script>
+    const el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+    const rs = (p) => (p === null ? '' : 'Rs ' + Math.floor(p / 100) + '.' + String(p % 100).padStart(2, '0'));
+    function fill(id, headers, rows) {
+      const t = document.getElementById(id);
+      t.replaceChildren();
+      const h = document.createElement('tr');
+      headers.forEach((x) => h.appendChild(el('th', x)));
+      t.appendChild(h);
+      rows.forEach((r) => {
+        const tr = document.createElement('tr');
+        r.forEach((v) => tr.appendChild(el('td', v === null ? '' : String(v))));
+        t.appendChild(tr);
+      });
+    }
+    (async () => {
+      const res = await fetch('/api/masters');
+      if (res.status === 401) { location.href = '/'; return; }
+      if (!res.ok) { document.body.textContent = 'Not allowed'; return; }
+      const d = await res.json();
+      fill('items', ['Name', 'Type', 'Unit', 'Price', 'HSN', 'GST %'],
+        d.items.map((i) => [i.name, i.type, i.display_unit, rs(i.price_paise), i.hsn_code, i.gst_rate_percent]));
+      fill('customers', ['Name', 'Type', 'GSTIN', 'State'], d.customers.map((c) => [c.name, c.type, c.gstin, c.state]));
+      fill('bom', ['Product', 'Expected yield', 'Ingredient', 'Qty per batch'],
+        d.bom.map((b) => [b.product, b.expected_yield + ' packets', b.item, String(b.qty_base / b.unit_factor) + ' ' + b.display_unit]));
+    })();
+  </script>
+</body>
+</html>
