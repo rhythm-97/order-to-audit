@@ -5,6 +5,7 @@ const path = require('path');
 require('./db/db'); // tables create aagum
 const { SESSION_SECRET } = require('./config');
 const invoiceRoutes = require('./routes/invoices');
+const reportRoutes = require('./routes/reports');
 const { requireRole } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');
 const orderRoutes = require('./routes/orders');
@@ -37,7 +38,7 @@ app.use('/api/production', productionRoutes);
 app.use('/api/stock', stockRoutes);
 
 app.use(invoiceRoutes);
-
+app.use('/api/reports', reportRoutes);
 // Role test: admin-ku mattum
 app.get('/api/admin-only', requireRole('admin'), (req, res) => {
   res.json({ message: 'Only admin can see this', user: req.session.user });

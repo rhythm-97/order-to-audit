@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reports</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f6f8; margin: 0; padding: 16px; }
+    .wrap { max-width: 1100px; margin: 0 auto; }
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    input, select { padding: 8px; font-size: 15px; border: 1px solid #ccc; border-radius: 6px; }
+    button, a.btn { padding: 8px 14px; font-size: 15px; border: 0; border-radius: 6px; background: #1a73e8; color: #fff; cursor: pointer; text-decoration: none; }
+    button.red { background: #c0392b; }
+    a.btn.green { background: #188038; }
+    a { color: #1a73e8; margin-right: 12px; }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 6px 8px; text-align: left; border-bottom: 1px solid #eee; white-space: nowrap; }
+    th.num, td.num { text-align: right; }
+    tr.foot td { font-weight: 700; background: #eef2f7; }
+    tr.cancelled td { color: #999; text-decoration: line-through; }
+    #msg { padding: 10px; border-radius: 8px; margin-bottom: 12px; display: none; background: #f8d7da; color: #842029; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <h1 style="font-size:20px;margin:0">Reports</h1>
+      <div>
+        <a id="back" href="/stock.html">Stock</a>
+        <button class="red" id="logout">Logout</button>
+      </div>
+    </div>
+    <div id="msg"></div>
+
+    <div class="card">
+      <div class="filters">
+        <label>Report <select id="report"></select></label>
+        <label>From <input type="date" id="from"></label>
+        <label>To <input type="date" id="to"></label>
+        <button id="apply">Apply</button>
+        <a class="btn green" id="csv" href="#">Download CSV</a>
+      </div>
+      <div class="scroll"><table id="t"></table></div>
+    </div>
+  </div>
+
+  <script>
+    const val = (id) => document.getElementById(id).value;
+    const el = (tag, text, cls) => {
+      const e = document.createElement(tag);
+      if (text !== undefined) e.textContent = text; // XSS safe
+      if (cls) e.className = cls;
+      return e;
+    };
+
+    // Paise (integer) -> "7500.00"
+    const rupees = (paise) => {
+      const sign = paise < 0 ? '-' : '';
+      const a = Math.abs(paise);
+      return sign + Math.floor(a / 100) + '.' + String(a % 100).padStart(2, '0');
+    };
+
+    const sum = (rows, k) => rows.reduce((s, r) => s + r[k], 0);
+
+    // GST reports-la common tax columns
+    const taxCols = [
+      ['Taxable', (r) => rupees(r.taxable_paise), true],
+      ['IGST', (r) => rupees(r.igst_paise), true],
+      ['CGST', (r) => rupees(r.cgst_paise), true],
+      ['SGST', (r) => rupees(r.sgst_paise), true],
+    ];
+    const taxFoot = (rows) => [
+      rupees(sum(rows, 'taxable_paise')), rupees(sum(rows, 'igst_paise')),
+      rupees(sum(rows, 'cgst_paise')), rupees(sum(rows, 'sgst_paise')),
+    ];
+
+    // Ovvoru report: endpoint, csvParams, rows(data), columns [label, value, rightAligned], footer
+    const REPORTS = {
+      'sales-register': {
+        title: 'Sales register',
+        endpoint: 'sales-register',
+        csvParams: '',
+        rows: (d) => d.rows,
+        columns: [
+          ['Invoice No', (r) => r.invoice_no],
+          ['Date', (r) => r.invoice_date],
+          ['Customer', (r) => r.customer],
+          ['GSTIN', (r) => r.gstin || ''],
+          ['Place of supply', (r) => r.place_of_supply],
+          ['Taxable', (r) => rupees(r.taxable_paise), true],
+          ['CGST', (r) => rupees(r.cgst_paise), true],
+          ['SGST', (r) => rupees(r.sgst_paise), true],
+          ['IGST', (r) => rupees(r.igst_paise), true],
+          ['Total', (r) => rupees(r.total_paise), true],
+          ['Status', (r) => r.status],
+        ],
+        footer: (d) => [
+          'TOTAL (posted invoices)', '', '', '', '',
+          rupees(d.totals.taxable_paise), rupees(d.totals.cgst_paise),
+          rupees(d.totals.sgst_paise), rupees(d.totals.igst_paise),
+          rupees(d.totals.total_paise), '',
+        ],
+      },
+      'gst-b2b': {
+        title: 'GSTR-1: B2B invoices',
+        endpoint: 'gst-summary',
+        csvParams: '&section=b2b',
+        rows: (d) => d.b2b,
+        columns: [
+          ['GSTIN', (r) => r.gstin],
+          ['Customer', (r) => r.customer],
+          ['Invoice No', (r) => r.invoice_no],
+          ['Date', (r) => r.invoice_date],
+          ['Invoice value', (r) => rupees(r.invoice_value_paise), true],
+          ['Place of supply', (r) => r.place_of_supply],
+          ['Rate %', (r) => r.rate, true],
+          ...taxCols,
+        ],
+        footer: (d, rows) => ['TOTAL', '', '', '', '', '', '', ...taxFoot(rows)],
+      },
+      'gst-b2c': {
+        title: 'GSTR-1: B2C (no GSTIN)',
+        endpoint: 'gst-summary',
+        csvParams: '&section=b2c',
+        rows: (d) => d.b2c,
+        columns: [
+          ['Place of supply', (r) => r.place_of_supply],
+          ['Rate %', (r) => r.rate, true],
+          ...taxCols,
+        ],
+        footer: (d, rows) => ['TOTAL', '', ...taxFoot(rows)],
+      },
+      'gst-hsn': {
+        title: 'GSTR-1: HSN summary',
+        endpoint: 'gst-summary',
+        csvParams: '&section=hsn',
+        rows: (d) => d.hsn,
+        columns: [
+          ['HSN', (r) => r.hsn_code],
+          ['Rate %', (r) => r.rate, true],
+          ['Quantity', (r) => r.qty, true],
+          ...taxCols,
+        ],
+        footer: (d, rows) => ['TOTAL', '', String(sum(rows, 'qty')), ...taxFoot(rows)],
+      },
+      'gst-3b': {
+        title: 'GSTR-3B: 3.1(a) outward supplies',
+        endpoint: 'gst-summary',
+        csvParams: '&section=3b',
+        rows: (d) => [{ nature: '3.1(a) Outward taxable supplies', ...d.gstr3b }],
+        columns: [['Nature of supply', (r) => r.nature], ...taxCols],
+      },
+    };
+
+    async function api(url) {
+      const res = await fetch(url);
+      if (res.status === 401) { window.location.href = '/'; throw new Error('Login required'); }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Something went wrong');
+      return data;
+    }
+
+    function showError(text) {
+      const m = document.getElementById('msg');
+      m.textContent = text;
+      m.style.display = text ? 'block' : 'none';
+    }
+
+    async function load() {
+      showError('');
+      try {
+        const cfg = REPORTS[val('report')];
+        const from = val('from');
+        const to = val('to');
+        const qs = from && to ? '?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to) : '';
+        const data = await api('/api/reports/' + cfg.endpoint + qs);
+
+        document.getElementById('from').value = data.from;
+        document.getElementById('to').value = data.to;
+        document.getElementById('csv').href =
+          '/api/reports/' + cfg.endpoint + '?from=' + data.from + '&to=' + data.to +
+          cfg.csvParams + '&format=csv';
+
+        const rows = cfg.rows(data);
+        const t = document.getElementById('t');
+        t.replaceChildren();
+
+        const head = el('tr');
+        cfg.columns.forEach((c) => head.appendChild(el('th', c[0], c[2] ? 'num' : '')));
+        t.appendChild(head);
+
+        rows.forEach((r) => {
+          const tr = el('tr', undefined, r.status === 'cancelled' ? 'cancelled' : '');
+          cfg.columns.forEach((c) => tr.appendChild(el('td', String(c[1](r)), c[2] ? 'num' : '')));
+          t.appendChild(tr);
+        });
+
+        if (rows.length === 0) {
+          const tr = el('tr');
+          const td = el('td', 'No data for this date range');
+          td.colSpan = cfg.columns.length;
+          tr.appendChild(td);
+          t.appendChild(tr);
+        }
+
+        if (cfg.footer) {
+          const foot = el('tr', undefined, 'foot');
+          cfg.footer(data, rows).forEach((v, i) =>
+            foot.appendChild(el('td', v, cfg.columns[i][2] ? 'num' : ''))
+          );
+          t.appendChild(foot);
+        }
+      } catch (e) {
+        showError(e.message);
+      }
+    }
+
+    document.getElementById('apply').addEventListener('click', load);
+    document.getElementById('report').addEventListener('change', load);
+    document.getElementById('logout').addEventListener('click', async () => {
+      await fetch('/api/logout', { method: 'POST' });
+      window.location.href = '/';
+    });
+
+    (async () => {
+      const me = await api('/api/me');
+      if (!['admin', 'accountant', 'owner'].includes(me.role)) {
+        window.location.href = '/home.html';
+        return;
+      }
+      document.getElementById('back').href = me.role === 'admin' ? '/admin.html' : '/stock.html';
+      document.getElementById('back').textContent = me.role === 'admin' ? 'Orders' : 'Stock';
+
+      const sel = document.getElementById('report');
+      Object.keys(REPORTS).forEach((k) => {
+        const o = el('option', REPORTS[k].title);
+        o.value = k;
+        sel.appendChild(o);
+      });
+      load();
+    })();
+  </script>
+</body>
+</html>
