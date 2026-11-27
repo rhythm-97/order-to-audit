@@ -9,8 +9,8 @@ const { requireRole } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');
 const orderRoutes = require('./routes/orders');
 const adminRoutes = require('./routes/admin');
-const purchaseRoutes = require('./routes/purchases');
 const productionRoutes = require('./routes/production');
+
 
 const app = express();
 app.use(express.json());
@@ -32,8 +32,8 @@ app.use(
 app.use('/api', authRoutes);
 app.use('/api', orderRoutes);
 app.use('/api/admin', adminRoutes);
-app.use('/api/purchases', purchaseRoutes);
 app.use('/api/production', productionRoutes);
+
 app.use(invoiceRoutes);
 
 // Role test: admin-ku mattum

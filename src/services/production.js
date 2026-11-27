@@ -19,7 +19,8 @@ const recordRun = db.transaction(
     for (const l of lines) {
       const actual = actualQty[l.item_id] ?? l.qty_base * batches;
       if (getBalance(l.item_id) < actual) {
-        throw new Error(`Not enough stock: item id ${l.item_id}`);
+               const nm = db.prepare('SELECT name FROM items WHERE id = ?').get(l.item_id).name;
+        throw new Error(`Not enough stock: ${nm}`);
       }
     }
 

@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Production</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f6f8; margin: 0; padding: 16px; }
+    .wrap { max-width: 900px; margin: 0 auto; }
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    h2 { font-size: 16px; margin: 0 0 10px; }
+    label { display: block; font-size: 13px; color: #555; margin: 8px 0 2px; }
+    input, select { padding: 8px; font-size: 15px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+    .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+    .row .name { flex: 1; min-width: 140px; }
+    .row input { width: 110px; }
+    button { padding: 8px 14px; font-size: 15px; border: 0; border-radius: 6px; background: #1a73e8; color: #fff; cursor: pointer; }
+    button.red { background: #c0392b; } button.gray { background: #5f6368; }
+    button.small { padding: 6px 10px; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 6px 4px; text-align: left; border-bottom: 1px solid #eee; }
+    .short { color: #c00; font-weight: 600; } .enough { color: #188038; }
+    .sub { color: #555; font-size: 14px; margin: 4px 0; }
+    .cost { background: #f1f8ff; padding: 8px 12px; border-radius: 8px; margin-top: 8px; font-size: 14px; }
+    #msg { padding: 10px; border-radius: 8px; margin-bottom: 12px; display: none; }
+    #msg.err { background: #f8d7da; color: #842029; display: block; }
+    #msg.ok { background: #d1e7dd; color: #0f5132; display: block; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <h1 style="font-size:20px;margin:0">Production</h1>
+      <div>
+        <button class="gray" id="refresh">Refresh</button>
+        <button class="red" id="logout">Logout</button>
+      </div>
+    </div>
+    <div id="msg"></div>
+
+    <div class="card">
+      <h2>Stock</h2>
+      <table id="stock"></table>
+    </div>
+
+    <div class="card">
+      <h2>Record purchase</h2>
+      <label for="pSupplier">Supplier</label>
+      <input id="pSupplier" placeholder="Supplier name">
+      <label for="pItem">Item</label>
+      <select id="pItem"></select>
+      <label id="pQtyLabel" for="pQty">Quantity</label>
+      <input id="pQty" inputmode="decimal">
+      <label id="pRateLabel" for="pRate">Rate (Rs)</label>
+      <input id="pRate" inputmode="decimal">
+      <div class="row"><button id="pBtn">Save purchase</button></div>
+    </div>
+
+    <div class="card">
+      <h2>New production run</h2>
+      <label for="rProduct">Product</label>
+      <select id="rProduct"></select>
+      <label for="rBatches">Batches</label>
+      <input id="rBatches" type="number" min="1" value="1">
+      <div class="sub">Expected output: <b id="expected">-</b> packets</div>
+      <div class="sub">Raw material and packaging actually used (pouches used = good packets + damaged pouches):</div>
+      <div id="bomLines"></div>
+      <label for="rOutput">Actual good packets produced</label>
+      <input id="rOutput" type="number" min="1">
+      <label for="rWaste">Damaged pouches (wastage)</label>
+      <input id="rWaste" type="number" min="0" value="0">
+      <div class="row"><button id="rBtn">Save production run</button></div>
+    </div>
+
+    <h2>Production runs</h2>
+    <div id="runs"></div>
+  </div>
+
+  <script>
+    const rs = (p) => 'Rs ' + (p / 100).toFixed(2);          // display-kku mattum
+    const qtyText = (base, factor) => String(base / factor); // display-kku mattum
+    const JSON_HEADERS = { 'Content-Type': 'application/json' };
+    const val = (id) => document.getElementById(id).value;
+
+    const el = (tag, text, cls) => {
+      const e = document.createElement(tag);
+      if (text !== undefined) e.textContent = text; // XSS safe
+      if (cls) e.className = cls;
+      return e;
+    };
+
+    async function api(url, options) {
+      const res = await fetch(url, options);
+      if (res.status === 401) { window.location.href = '/'; throw new Error('Login required'); }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Something went wrong');
+      return data;
+    }
+    const post = (url, body) =>
+      api(url, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body || {}) });
+
+    function showMsg(text, ok) {
+      const m = document.getElementById('msg');
+      m.textContent = text;
+      m.className = text ? (ok ? 'ok' : 'err') : '';
+    }
+
+    async function act(fn, okText) {
+      showMsg('');
+      try {
+        await fn();
+        if (okText) showMsg(okText, true);
+      } catch (e) {
+        showMsg(e.message, false);
+      }
+      loadAll();
+    }
+
+    let items = [];
+    let bom = null;
+
+    // ---------- Stock ----------
+    async function loadStock() {
+      items = await api('/api/production/items');
+      const t = document.getElementById('stock');
+      t.replaceChildren();
+      const head = el('tr');
+      ['Item', 'Type', 'Balance'].forEach((h) => head.appendChild(el('th', h)));
+      t.appendChild(head);
+      items.forEach((i) => {
+        const tr = el('tr');
+        tr.append(el('td', i.name), el('td', i.type),
+          el('td', qtyText(i.balance_base, i.unit_factor) + ' ' + i.display_unit));
+        t.appendChild(tr);
+      });
+      fillPurchaseItems();
+    }
+
+    // ---------- Purchase ----------
+    function fillPurchaseItems() {
+      const sel = document.getElementById('pItem');
+      const current = sel.value;
+      sel.replaceChildren();      
+      const ph = el('option', '-- Select item --');
+      ph.value = '';
+      sel.appendChild(ph);
+
+      items.filter((i) => i.type !== 'finished').forEach((i) => {
+        const o = el('option', i.name);
+        o.value = i.id;
+        sel.appendChild(o);
+      });
+      if (current) sel.value = current;
+      updateUnitLabels();
+    }
+
+    function updateUnitLabels() {
+      const it = items.find((i) => String(i.id) === val('pItem'));
+      if (!it) {
+        document.getElementById('pQtyLabel').textContent = 'Quantity';
+        document.getElementById('pRateLabel').textContent = 'Rate (Rs)';
+        return;
+      }
+      document.getElementById('pQtyLabel').textContent = 'Quantity (' + it.display_unit + ')';
+      document.getElementById('pRateLabel').textContent = 'Rate (Rs per ' + it.display_unit + ')';
+    }
+
+    document.getElementById('pItem').addEventListener('change', updateUnitLabels);
+    document.getElementById('pBtn').addEventListener('click', () =>
+      act(async () => {
+        await post('/api/production/purchases', {
+          supplier: val('pSupplier'),
+          lines: [{ itemId: Number(val('pItem')), qty: val('pQty'), rate: val('pRate') }],
+        });
+        document.getElementById('pQty').value = '';
+        document.getElementById('pRate').value = '';
+      }, 'Purchase saved, stock updated')
+    );
+
+    // ---------- New run form ----------
+    async function loadProducts() {
+      const ps = await api('/api/production/products');
+      const sel = document.getElementById('rProduct');
+      sel.replaceChildren();
+      ps.forEach((p) => {
+        const o = el('option', p.name);
+        o.value = p.id;
+        sel.appendChild(o);
+      });
+      if (ps.length) await loadBom();
+    }
+
+    async function loadBom() {
+      bom = await api('/api/production/bom/' + val('rProduct'));
+      renderBomLines();
+    }
+
+    function renderBomLines() {
+      if (!bom) return;
+      const batches = parseInt(val('rBatches'), 10) || 1;
+      const box = document.getElementById('bomLines');
+      box.replaceChildren();
+      bom.lines.forEach((l) => {
+        const planned = qtyText(l.qty_base * batches, l.unit_factor);
+        const inp = el('input');
+        inp.value = planned;
+        inp.className = 'actual';
+        inp.dataset.itemId = l.itemId;
+        inp.inputMode = 'decimal';
+        const row = el('div', undefined, 'row');
+        row.append(
+          el('span', l.name, 'name'),
+          el('span', 'Planned ' + planned + ' ' + l.display_unit),
+          el('span', 'Actual'),
+          inp,
+          el('span', l.display_unit)
+        );
+        box.appendChild(row);
+      });
+      document.getElementById('expected').textContent = bom.expectedYield * batches;
+    }
+
+    document.getElementById('rProduct').addEventListener('change', loadBom);
+    document.getElementById('rBatches').addEventListener('input', renderBomLines);
+
+    document.getElementById('rBtn').addEventListener('click', () =>
+      act(async () => {
+        const lines = [...document.querySelectorAll('.actual')].map((i) => ({
+          itemId: Number(i.dataset.itemId),
+          qty: i.value,
+        }));
+        await post('/api/production/runs', {
+          productItemId: Number(val('rProduct')),
+          batches: parseInt(val('rBatches'), 10),
+          actualOutput: parseInt(val('rOutput'), 10),
+          wastagePouches: parseInt(val('rWaste') || '0', 10),
+          lines,
+        });
+        document.getElementById('rOutput').value = '';
+        document.getElementById('rWaste').value = '0';
+        renderBomLines();
+      }, 'Production run saved. Raw stock reduced, finished goods increased.')
+    );
+
+    // ---------- Runs list ----------
+    const flag = (v) => (v.flagged ? ' - FLAGGED' : ' - ok');
+    const pctText = (v) => (v.pct > 0 ? '+' : '') + v.pct + '%';
+
+    function renderRun(r) {
+      const card = el('div', undefined, 'card');
+      card.appendChild(el('b', 'Run #' + r.id + ' - ' + r.product + ' (' + r.created_at + ')'));
+
+      const y = r.report.yield;
+      card.appendChild(
+        el('div', 'Output: ' + y.actual + ' vs ' + y.expected + ' expected (' + pctText(y) + ')' + flag(y),
+          y.flagged ? 'short' : 'enough')
+      );
+      card.appendChild(el('div', 'Damaged pouches: ' + r.report.run.wastage_pouches, 'sub'));
+
+      const t = el('table');
+      const head = el('tr');
+      ['Item', 'Planned', 'Actual', 'Variance'].forEach((h) => head.appendChild(el('th', h)));
+      t.appendChild(head);
+      r.report.lines.forEach((l) => {
+        const tr = el('tr');
+        tr.append(
+          el('td', l.name),
+          el('td', qtyText(l.planned, l.unit_factor) + ' ' + l.display_unit),
+          el('td', qtyText(l.actual, l.unit_factor) + ' ' + l.display_unit),
+          el('td', pctText(l) + flag(l), l.flagged ? 'short' : 'enough')
+        );
+        t.appendChild(tr);
+      });
+      card.appendChild(t);
+
+      const c = r.cost;
+      const ov = c.overheadLines.map((o) => o.kind + ' ' + rs(o.amount_paise)).join(', ') || 'none yet';
+      const box = el('div', undefined, 'cost');
+      box.appendChild(el('div', 'Materials ' + rs(c.materials) + ' | Overheads: ' + ov + ' | Total ' + rs(c.total)));
+      box.appendChild(
+        el('div',
+          'Cost per packet: ' + rs(c.costPerPacket) + ' | Selling price: ' + rs(c.sellingPrice) +
+          ' | Margin: ' + rs(c.marginPaise) + ' (' + c.marginBp / 100 + '%)')
+      );
+      card.appendChild(box);
+
+      const row = el('div', undefined, 'row');
+      const kind = el('select');
+      ['labour', 'gas/power', 'other'].forEach((k) => {
+        const o = el('option', k);
+        o.value = k;
+        kind.appendChild(o);
+      });
+      const amt = el('input');
+      amt.placeholder = 'Amount (Rs)';
+      amt.inputMode = 'decimal';
+      const add = el('button', 'Add overhead', 'small');
+      add.addEventListener('click', () =>
+        act(async () => {
+          if (!val('pItem')) throw new Error('Select an item first');  
+          await post('/api/production/runs/' + r.id + '/overheads', { kind: kind.value, amount: amt.value });
+        }, 'Overhead added')
+      );
+      row.append(kind, amt, add);
+      card.appendChild(row);
+
+      return card;
+    }
+
+    async function loadRuns() {
+      const runs = await api('/api/production/runs');
+      const box = document.getElementById('runs');
+      box.replaceChildren();
+      if (runs.length === 0) box.appendChild(el('p', 'No production runs yet'));
+      runs.forEach((r) => box.appendChild(renderRun(r)));
+    }
+
+    async function loadAll() {
+      await Promise.all([loadStock(), loadRuns()]);
+    }
+
+    document.getElementById('refresh').addEventListener('click', loadAll);
+    document.getElementById('logout').addEventListener('click', async () => {
+      await fetch('/api/logout', { method: 'POST' });
+      window.location.href = '/';
+    });
+
+    (async () => {
+      const me = await api('/api/me');
+      if (me.role !== 'production') { window.location.href = '/home.html'; return; }
+      await loadAll();
+      await loadProducts();
+    })();
+  </script>
+</body>
+</html>
