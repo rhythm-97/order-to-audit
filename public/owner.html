@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Owner dashboard</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f6f8; margin: 0; padding: 16px; }
+    .wrap { max-width: 1000px; margin: 0 auto; }
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.08); margin-bottom: 12px; }
+    .grid .card { margin-bottom: 0; }
+    .label { color: #555; font-size: 13px; }
+    .big { font-size: 24px; font-weight: 700; margin: 4px 0; }
+    h2 { font-size: 16px; margin: 0 0 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 6px 4px; text-align: left; border-bottom: 1px solid #eee; }
+    .short { color: #c00; font-weight: 600; margin: 4px 0; }
+    .enough { color: #188038; }
+    a { color: #1a73e8; margin-right: 12px; }
+    button { padding: 8px 14px; font-size: 15px; border: 0; border-radius: 6px; background: #c0392b; color: #fff; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <h1 style="font-size:20px;margin:0">Owner dashboard</h1>
+      <div>
+        <a href="/reports.html">Reports</a>
+        <a href="/stock.html">Stock</a>
+        <a href="/masters.html">Masters</a>
+        <button id="logout">Logout</button>
+      </div>
+    </div>
+    <div class="grid" id="kpis"></div>
+    <div class="card"><h2>Variance alerts (last 5 production runs)</h2><div id="alerts"></div></div>
+    <div class="card"><h2>Top outstanding dues</h2><table id="dues"></table></div>
+    <div class="card"><h2>Stock levels</h2><table id="stock"></table></div>
+  </div>
+
+  <script>
+    const rs = (p) => 'Rs ' + (p < 0 ? '-' : '') + Math.floor(Math.abs(p) / 100) + '.' + String(Math.abs(p) % 100).padStart(2, '0');
+    const el = (tag, text, cls) => {
+      const e = document.createElement(tag);
+      if (text !== undefined) e.textContent = text; // XSS safe
+      if (cls) e.className = cls;
+      return e;
+    };
+    function kpi(label, value, sub) {
+      const c = el('div', undefined, 'card');
+      c.append(el('div', label, 'label'), el('div', value, 'big'), el('div', sub, 'label'));
+      return c;
+    }
+    function fill(table, headers, rows) {
+      table.replaceChildren();
+      const h = el('tr');
+      headers.forEach((x) => h.appendChild(el('th', x)));
+      table.appendChild(h);
+      rows.forEach((r) => {
+        const tr = el('tr');
+        r.forEach((v) => tr.appendChild(el('td', String(v))));
+        table.appendChild(tr);
+      });
+    }
+
+    async function load() {
+      const me = await (await fetch('/api/me')).json();
+      if (!['owner', 'admin', 'accountant'].includes(me.role)) { location.href = '/home.html'; return; }
+
+      const res = await fetch('/api/dashboard');
+      if (res.status === 401) { location.href = '/'; return; }
+      const d = await res.json();
+
+      const total = d.ordersToday.reduce((s, o) => s + o.n, 0);
+      const k = document.getElementById('kpis');
+      k.replaceChildren(
+        kpi("Today's orders", String(total), d.ordersToday.map((o) => o.n + ' ' + o.status).join(', ') || 'No orders yet'),
+        kpi("Today's sales", rs(d.salesToday.taxable_paise), 'With GST ' + rs(d.salesToday.total_paise)),
+        kpi('Outstanding dues', rs(d.outstanding_paise), 'All customers'),
+        d.latestCost
+          ? kpi('Cost per packet', rs(d.latestCost.cost_paise),
+              d.latestCost.product + ' | price ' + rs(d.latestCost.price_paise) + ' | margin ' + d.latestCost.margin_bp / 100 + '%')
+          : kpi('Cost per packet', '-', 'No production run yet')
+      );
+
+      const a = document.getElementById('alerts');
+      a.replaceChildren();
+      if (d.alerts.length === 0) a.appendChild(el('div', 'No variance alerts', 'enough'));
+      d.alerts.forEach((x) =>
+        a.appendChild(el('div', 'Run #' + x.run + ': ' + x.what + ' variance ' + (x.pct > 0 ? '+' : '') + x.pct + '%', 'short'))
+      );
+
+      fill(document.getElementById('dues'), ['Customer', 'Due'], d.topDues.map((x) => [x.customer, rs(x.due_paise)]));
+      fill(document.getElementById('stock'), ['Item', 'Type', 'Balance'],
+        d.stock.map((s) => [s.name, s.type, String(s.balance_base / s.factor) + ' ' + s.unit]));
+    }
+
+    document.getElementById('logout').addEventListener('click', async () => {
+      await fetch('/api/logout', { method: 'POST' });
+      location.href = '/';
+    });
+    load();
+  </script>
+</body>
+</html>
