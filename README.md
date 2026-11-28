@@ -1,5 +1,6 @@
 # Order-to-Audit System
-Demo video: <"C:\Users\Sweat\Videos\order to audit.mp4">
+Demo video: <"https://drive.google.com/drive/folders/1ia0oCucej83IAMnIvYiQ3DV509oJL7K8?usp=drive_link">
+
 Prototype for a small South Indian snacks manufacturer: salesman order -> GST invoice -> dispatch -> payment, linked with a BOM-based production loop and monthly auditor reports. Built for the NIT Tiruchirappalli (Centre for Digital Infrastructure) internship shortlisting task.
 
 ## Stack and why
