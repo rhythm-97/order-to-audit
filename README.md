@@ -12,7 +12,7 @@ npm run setup     # creates and seeds factory.db with the section 5 master data 
 npm start         # http://localhost:3000
 npm test          # unit tests + full benchmark scenario
 ```
-Docker (optional): `docker compose up --build`.
+
 To reset the data: stop the server, delete `factory.db`, run `npm run setup`.
 
 ## Test logins (password for all: `pass123`)
@@ -60,6 +60,10 @@ Weighted average of all receipts (opening and purchases) before the run. Flour: 
 - Variance tolerance is 3% (more than 3% is flagged).
 - Pouches used = good packets + damaged pouches, entered by the supervisor.
 - Invoice numbers: INV/<financial year>/<4 digits>, financial year starts in April. Credit notes: CN/<financial year>/<4 digits>.
+
+## Troubleshooting
+- Windows `npm install` error "Could not find any Visual Studio installation": this repo includes an `.npmrc` with `ignore-scripts=true`, so `better-sqlite3` uses its bundled prebuilt binary and no C++ build tools are needed. If you still see "Could not locate the bindings file", delete `node_modules` and run `npm install` again, or install Visual Studio Build Tools (Desktop development with C++).
+- To reset the data: stop the server, delete `factory.db`, run `npm run setup`.
 
 ## Known gaps
 - Master data has no create/edit screens (seed script and read-only view only).
