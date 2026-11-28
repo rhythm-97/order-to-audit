@@ -16,6 +16,7 @@ const dashboardRoutes = require('./routes/dashboard');
 
 
 const app = express();
+app.set('trust proxy', 1); 
 app.use(express.json());
 
 app.use(
@@ -27,6 +28,7 @@ app.use(
     cookie: {
       httpOnly: true,            // JavaScript-aala cookie padikka mudiyaadhu
       sameSite: 'lax',           // CSRF-a konjam thadukkum
+      secure: process.env.COOKIE_SECURE === 'true', // hosted HTTPS-la mattum true
       maxAge: 8 * 60 * 60 * 1000 // 8 hours
     },
   })
