@@ -37,3 +37,10 @@ tr.foot td { background: #e9e4ff; }
 .appnav button { background: rgba(255,255,255,.2); box-shadow: none; padding: 6px 12px; font-size: 13px; }
 /* Menu bar-la links and Logout irukku, adhanaala pazhaya header-la duplicates hide */
 .top a, .top #logout { display: none; }
+/* Charts */
+.chartrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.barrow { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 13px; }
+.barlabel { width: 90px; flex-shrink: 0; }
+.barval { width: 90px; flex-shrink: 0; text-align: right; font-weight: 600; }
+.track { flex: 1; background: #f0edff; border-radius: 8px; height: 18px; overflow: hidden; }
+.bar { height: 100%; border-radius: 8px; transition: width .6s; }

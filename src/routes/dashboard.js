@@ -50,8 +50,19 @@ router.get('/', (req, res) => {
     .filter((d) => d.due_paise > 0)
     .sort((a, b) => b.due_paise - a.due_paise);
 
+  const salesByDay = db
+    .prepare(
+      `SELECT invoice_date AS day, SUM(taxable_paise) AS taxable_paise
+       FROM invoices WHERE status = 'posted' AND invoice_date >= date('now', '-6 days')
+       GROUP BY invoice_date ORDER BY invoice_date`
+    )
+    .all();
+  const ordersByStatus = db
+    .prepare('SELECT status, COUNT(*) AS n FROM orders GROUP BY status ORDER BY n DESC')
+    .all();
+
   res.json({
-    ordersToday, salesToday, stock, alerts, latestCost,
+    ordersToday, salesToday, stock, alerts, latestCost, salesByDay, ordersByStatus,
     outstanding_paise: dues.reduce((s, d) => s + d.due_paise, 0),
     topDues: dues.slice(0, 5),
   });
