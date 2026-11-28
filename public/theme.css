@@ -1,0 +1,39 @@
+:root { --primary: #6c5ce7; --primary2: #a29bfe; --green: #00b894; --red: #e17055; --text: #2d3436; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: linear-gradient(135deg, #eef1ff, #fbf0ff); color: var(--text); min-height: 100vh; }
+h1, h2 { color: #3d2fa8; }
+.card { border-radius: 16px; box-shadow: 0 6px 18px rgba(108,92,231,.12); border: 1px solid #ece9ff; }
+button, a.btn { background: linear-gradient(135deg, var(--primary), var(--primary2)); border-radius: 10px; font-weight: 600; box-shadow: 0 3px 8px rgba(108,92,231,.3); transition: transform .1s; }
+button:hover, a.btn:hover { transform: translateY(-1px); }
+button.red { background: linear-gradient(135deg, #d63031, var(--red)); }
+button.green, a.btn.green { background: linear-gradient(135deg, #00a383, var(--green)); }
+button.gray { background: linear-gradient(135deg, #636e72, #95a5a6); }
+input, select { border: 1px solid #d6d1ff; border-radius: 10px; background: #fff; }
+input:focus, select:focus { outline: 2px solid var(--primary2); }
+th { background: #f3f0ff; color: #3d2fa8; }
+tr:hover td { background: #faf8ff; }
+tr.foot td { background: #e9e4ff; }
+.badge { font-weight: 600; }
+.badge.submitted { background: #ffeaa7; color: #8a6d00; }
+.badge.approved { background: #b8f5e0; color: #006b52; }
+.badge.invoiced { background: #cfe2ff; color: #084298; }
+.badge.dispatched { background: #c3f0ca; color: #146c2e; }
+.badge.rejected, .badge.cancelled { background: #ffd6d6; color: #a61e1e; }
+
+/* Dashboard KPI cards */
+.grid .card:nth-child(1) { background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: #fff; }
+.grid .card:nth-child(2) { background: linear-gradient(135deg, #00b894, #55efc4); color: #fff; }
+.grid .card:nth-child(3) { background: linear-gradient(135deg, #e17055, #fab1a0); color: #fff; }
+.grid .card:nth-child(4) { background: linear-gradient(135deg, #0984e3, #74b9ff); color: #fff; }
+.grid .card .label { color: rgba(255,255,255,.9); }
+
+/* Top menu bar */
+.appnav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px 14px; background: linear-gradient(135deg, #3d2fa8, #6c5ce7); color: #fff; border-radius: 14px; margin: 0 auto 14px; max-width: 1100px; box-shadow: 0 4px 12px rgba(61,47,168,.3); }
+.appnav .brand { font-weight: 800; margin-right: 10px; }
+.appnav a { color: #fff; text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 14px; margin: 0; }
+.appnav a:hover { background: rgba(255,255,255,.2); }
+.appnav a.active { background: rgba(255,255,255,.28); font-weight: 700; }
+.appnav .spacer { flex: 1; }
+.appnav .who { font-size: 13px; opacity: .9; }
+.appnav button { background: rgba(255,255,255,.2); box-shadow: none; padding: 6px 12px; font-size: 13px; }
+/* Menu bar-la links and Logout irukku, adhanaala pazhaya header-la duplicates hide */
+.top a, .top #logout { display: none; }

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+  <link rel="stylesheet" href="/theme.css">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -44,7 +45,10 @@
         return;
       }
       window.location.href = '/home.html';
-      const landing = { salesman: '/salesman.html', admin: '/admin.html', production: '/production.html' ,owner: '/owner.html'};
+            const landing = {
+        salesman: '/salesman.html', admin: '/admin.html', production: '/production.html',
+        accountant: '/owner.html', owner: '/owner.html',
+      };
       window.location.href = landing[data.role] || '/home.html'; 
     }
 

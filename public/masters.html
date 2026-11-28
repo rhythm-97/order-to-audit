@@ -1,5 +1,6 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
+  <link rel="stylesheet" href="/theme.css">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,7 +14,9 @@
     th, td { padding: 6px 8px; text-align: left; border-bottom: 1px solid #eee; white-space: nowrap; }
     a { color: #1a73e8; }
   </style>
+  <link rel="stylesheet" href="/theme.css">
 </head>
+<script src="/nav.js"></script>
 <body>
   <div class="wrap">
     <p><a href="/home.html">Back</a></p>
@@ -49,5 +52,6 @@
         d.bom.map((b) => [b.product, b.expected_yield + ' packets', b.item, String(b.qty_base / b.unit_factor) + ' ' + b.display_unit]));
     })();
   </script>
+  
 </body>
 </html>
